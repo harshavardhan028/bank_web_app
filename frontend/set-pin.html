@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Set Your Security PIN - SecureBank</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <!-- Voice Assist Button -->
+        <button class="voice-assist-btn" onclick="toggleVoiceAssist()" id="voiceAssistBtn" title="Voice Assistant">
+            🎤
+        </button>
+        <div class="voice-feedback" id="voiceFeedback" style="display: none;"></div>
+        
+        <div class="auth-box">
+            <h1 id="appTitle">🔐 SecureBank</h1>
+            <h2>Set Your Security PIN</h2>
+            <p class="pin-info">Create a 4-digit PIN to secure your transactions and balance checks</p>
+            
+            <form onsubmit="handleSetPin(event)" id="setPinForm">
+                <div class="form-group">
+                    <label for="pin">Enter 4-Digit PIN:</label>
+                    <input 
+                        type="password" 
+                        id="pin" 
+                        maxlength="4" 
+                        pattern="[0-9]{4}"
+                        placeholder="Enter 4 digits (e.g., 1234)"
+                        required
+                        autofocus
+                        autocomplete="off">
+                    <span class="validation-message" id="pinError"></span>
+                </div>
+                
+                <div class="form-group">
+                    <label for="confirmPin">Confirm PIN:</label>
+                    <input 
+                        type="password" 
+                        id="confirmPin" 
+                        maxlength="4" 
+                        pattern="[0-9]{4}"
+                        placeholder="Re-enter the same 4 digits"
+                        required
+                        autocomplete="off">
+                    <span class="validation-message" id="confirmPinError"></span>
+                </div>
+                
+                <button type="submit" class="btn btn-primary" id="setPinBtn">Set PIN & Continue</button>
+            </form>
+            
+            <div id="messageBox" class="message-box"></div>
+            
+            <p class="toggle-form" style="margin-top: 20px;">
+                <small>Your PIN will be encrypted and stored securely</small>
+            </p>
+        </div>
+    </div>
+    
+    <script src="script.js"></script>
+    <script>
+        // Check if user is logged in
+        window.addEventListener('DOMContentLoaded', () => {
+            const token = localStorage.getItem('token');
+            if (!token) {
+                window.location.href = 'index.html';
+                return;
+            }
+        });
+    </script>
+</body>
+</html>

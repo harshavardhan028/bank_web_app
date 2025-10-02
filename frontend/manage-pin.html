@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage PIN - SecureBank</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body class="dashboard-body">
+    <!-- Navigation Bar -->
+    <nav class="navbar">
+        <div class="nav-container">
+            <h1>🔐 Manage PIN</h1>
+            <div class="nav-right">
+                <button class="btn btn-secondary" onclick="window.location.href='dashboard-new.html'">
+                    ← Back to Dashboard
+                </button>
+                <button class="btn btn-logout" onclick="handleLogout()">Logout</button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="dashboard-container">
+        <!-- Voice Assist Button -->
+        <button class="voice-assist-btn" onclick="toggleVoiceAssist()" id="voiceAssistBtn" title="Voice Assistant">
+            🎤
+        </button>
+        <div class="voice-feedback" id="voiceFeedback" style="display: none;"></div>
+        
+        <div class="card">
+            <h3>🔐 Change Your Security PIN</h3>
+            <p class="form-instruction">Create a new 4-digit PIN to secure your account</p>
+            
+            <form onsubmit="handleChangePin(event)" id="changePinForm">
+                <!-- New PIN -->
+                <div class="form-group">
+                    <label for="newPin">New PIN: *</label>
+                    <input 
+                        type="password" 
+                        id="newPin" 
+                        maxlength="4" 
+                        pattern="[0-9]{4}"
+                        placeholder="Enter new 4-digit PIN"
+                        required
+                        autofocus
+                        autocomplete="off">
+                    <span class="validation-message" id="newPinError"></span>
+                </div>
+                
+                <!-- Confirm New PIN -->
+                <div class="form-group">
+                    <label for="confirmNewPin">Confirm New PIN: *</label>
+                    <input 
+                        type="password" 
+                        id="confirmNewPin" 
+                        maxlength="4" 
+                        pattern="[0-9]{4}"
+                        placeholder="Re-enter new PIN"
+                        required
+                        autocomplete="off">
+                    <span class="validation-message" id="confirmNewPinError"></span>
+                </div>
+                
+                <button type="submit" class="btn btn-primary" id="changePinBtn">
+                    Change PIN
+                </button>
+            </form>
+            
+            <div class="pin-security-info">
+                <h4>PIN Security Tips:</h4>
+                <ul>
+                    <li>✅ Use a PIN that you can remember easily</li>
+                    <li>✅ Don't use obvious numbers like 1234 or your birth year</li>
+                    <li>✅ Never share your PIN with anyone</li>
+                    <li>✅ Change your PIN regularly for better security</li>
+                </ul>
+            </div>
+        </div>
+        
+        <div id="messageBox" class="message-box"></div>
+    </div>
+    
+    <script src="script.js"></script>
+    <script>
+        // Check authentication on page load
+        if (!localStorage.getItem('token')) {
+            window.location.href = 'index.html';
+        }
+        
+        /**
+         * Handle PIN change form submission
+         */
+        async function handleChangePin(event) {
+            event.preventDefault();
+            
+            const newPin = document.getElementById('newPin').value;
+            const confirmNewPin = document.getElementById('confirmNewPin').value;
+            const token = localStorage.getItem('token');
+            const btn = document.getElementById('changePinBtn');
+            
+            // Clear previous errors
+            document.getElementById('newPinError').textContent = '';
+            document.getElementById('confirmNewPinError').textContent = '';
+            hideMessage();
+            
+            // Validate PIN format
+            if (!/^\d{4}$/.test(newPin)) {
+                document.getElementById('newPinError').textContent = 'PIN must be exactly 4 digits';
+                showMessage('Invalid PIN format', 'error');
+                return;
+            }
+            
+            // Check if PINs match
+            if (newPin !== confirmNewPin) {
+                document.getElementById('confirmNewPinError').textContent = 'PINs do not match';
+                showMessage('❌ PINs do not match. Please try again.', 'error');
+                return;
+            }
+            
+            // Show loading state
+            btn.textContent = 'Changing PIN...';
+            btn.disabled = true;
+            
+            try {
+                const response = await fetch(`${API_BASE_URL}/banking/set-pin`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({ pin: newPin })
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    showMessage('✅ PIN changed successfully! Redirecting to dashboard...', 'success');
+                    document.getElementById('changePinForm').reset();
+                    
+                    setTimeout(() => {
+                        window.location.href = 'dashboard-new.html';
+                    }, 2000);
+                } else {
+                    showMessage(data.message || '❌ Failed to change PIN', 'error');
+                    btn.textContent = 'Change PIN';
+                    btn.disabled = false;
+                }
+            } catch (error) {
+                console.error('Change PIN error:', error);
+                showMessage('❌ Network error. Please check your connection.', 'error');
+                btn.textContent = 'Change PIN';
+                btn.disabled = false;
+            }
+        }
+    </script>
+</body>
+</html>

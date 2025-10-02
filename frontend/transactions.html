@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Transaction History - SecureBank</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body class="dashboard-body">
+    <!-- Navigation Bar -->
+    <nav class="navbar">
+        <div class="nav-container">
+            <h1>📊 Transaction History</h1>
+            <div class="nav-right">
+                <button class="btn btn-secondary" onclick="window.location.href='dashboard-new.html'">
+                    ← Back to Dashboard
+                </button>
+                <button class="btn btn-logout" onclick="handleLogout()">Logout</button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="dashboard-container">
+        <!-- Voice Assist Button -->
+        <button class="voice-assist-btn" onclick="toggleVoiceAssist()" id="voiceAssistBtn" title="Voice Assistant">
+            🎤
+        </button>
+        <div class="voice-feedback" id="voiceFeedback" style="display: none;"></div>
+        
+        <div class="card">
+            <div class="section-header">
+                <h3>📊 Transaction History</h3>
+                <button class="btn btn-secondary" onclick="loadTransactions()">
+                    🔄 Refresh
+                </button>
+            </div>
+            
+            <p class="form-instruction">View all your transaction history below</p>
+            
+            <!-- Transactions Table -->
+            <div class="table-container">
+                <table id="transactionsTable">
+                    <thead>
+                        <tr>
+                            <th>Date & Time</th>
+                            <th>Type</th>
+                            <th>To/From</th>
+                            <th>Amount</th>
+                            <th>Balance After</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="transactionsBody">
+                        <tr>
+                            <td colspan="6" class="no-data">Loading transactions...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        
+        <div id="messageBox" class="message-box"></div>
+    </div>
+    
+    <script src="script.js"></script>
+    <script>
+        // Check authentication on page load
+        if (!localStorage.getItem('token')) {
+            window.location.href = 'index.html';
+        }
+        
+        // Load transactions automatically on page load
+        window.addEventListener('DOMContentLoaded', loadTransactions);
+        
+        /**
+         * Load and display transactions
+         */
+        async function loadTransactions() {
+            const token = localStorage.getItem('token');
+            const tbody = document.getElementById('transactionsBody');
+            
+            // Show loading state
+            tbody.innerHTML = '<tr><td colspan="6" class="no-data">Loading transactions...</td></tr>';
+            
+            try {
+                const response = await fetch(`${API_BASE_URL}/banking/transactions`, {
+                    headers: { 
+                        'Authorization': `Bearer ${token}` 
+                    }
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    displayTransactions(data.transactions);
+                    
+                    if (data.transactions && data.transactions.length > 0) {
+                        showMessage(`✅ Loaded ${data.transactions.length} transactions`, 'success');
+                        setTimeout(hideMessage, 3000);
+                    }
+                } else {
+                    showMessage(data.message || '❌ Failed to load transactions', 'error');
+                    tbody.innerHTML = '<tr><td colspan="6" class="no-data">Failed to load transactions</td></tr>';
+                }
+            } catch (error) {
+                console.error('Transactions error:', error);
+                showMessage('❌ Network error. Please check your connection.', 'error');
+                tbody.innerHTML = '<tr><td colspan="6" class="no-data">Error loading transactions</td></tr>';
+            }
+        }
+        
+        /**
+         * Display transactions in the table
+         */
+        function displayTransactions(transactions) {
+            const tbody = document.getElementById('transactionsBody');
+            
+            // Check if there are any transactions
+            if (!transactions || transactions.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="no-data">No transactions yet. Start by making a payment!</td></tr>';
+                return;
+            }
+            
+            // Build table rows
+            tbody.innerHTML = transactions.map(t => {
+                const date = new Date(t.createdAt).toLocaleString('en-IN', {
+                    year: 'numeric',
+                    month: 'short',
+                    day: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit'
+                });
+                
+                const typeClass = t.type === 'debit' ? 'transaction-debit' : 'transaction-credit';
+                const statusClass = `status-${t.status}`;
+                const typeIcon = t.type === 'debit' ? '↓' : '↑';
+                
+                // Show "To [recipient]" for debits, "From [sender]" for credits
+                let toFrom = '';
+                if (t.type === 'debit') {
+                    toFrom = `To: ${t.recipient}`;
+                } else {
+                    toFrom = t.sender ? `From: ${t.sender}` : `Credit: ${t.description}`;
+                }
+                
+                return `
+                    <tr>
+                        <td>${date}</td>
+                        <td class="${typeClass}">
+                            <strong>${typeIcon} ${t.type.toUpperCase()}</strong>
+                        </td>
+                        <td>${toFrom}</td>
+                        <td class="${typeClass}">
+                            <strong>₹ ${t.amount.toFixed(2)}</strong>
+                        </td>
+                        <td>₹ ${t.balanceAfter.toFixed(2)}</td>
+                        <td class="${statusClass}">
+                            <span class="status-badge">${t.status.toUpperCase()}</span>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+    </script>
+</body>
+</html>

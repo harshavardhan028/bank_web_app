@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Check Balance - SecureBank</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body class="dashboard-body">
+    <!-- Navigation Bar -->
+    <nav class="navbar">
+        <div class="nav-container">
+            <h1>💰 Check Balance</h1>
+            <div class="nav-right">
+                <button class="btn btn-secondary" onclick="window.location.href='dashboard-new.html'">
+                    ← Back to Dashboard
+                </button>
+                <button class="btn btn-logout" onclick="handleLogout()">Logout</button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="dashboard-container">
+        <!-- Voice Assist Button -->
+        <button class="voice-assist-btn" onclick="toggleVoiceAssist()" id="voiceAssistBtn" title="Voice Assistant">
+            🎤
+        </button>
+        <div class="voice-feedback" id="voiceFeedback" style="display: none;"></div>
+        
+        <!-- PIN Entry Section (shown by default) -->
+        <div class="card" id="pinEntrySection">
+            <h3>🔐 Enter Your PIN</h3>
+            <p class="form-instruction">Please enter your 4-digit security PIN to view your balance</p>
+            
+            <form onsubmit="checkBalance(event)" id="pinForm">
+                <div class="form-group">
+                    <label for="balancePin">Security PIN:</label>
+                    <input 
+                        type="password" 
+                        id="balancePin" 
+                        maxlength="4" 
+                        pattern="[0-9]{4}"
+                        placeholder="Enter 4-digit PIN"
+                        required
+                        autofocus
+                        autocomplete="off">
+                    <span class="validation-message" id="pinError"></span>
+                </div>
+                
+                <button type="submit" class="btn btn-primary" id="checkBalanceBtn">
+                    View Balance
+                </button>
+            </form>
+        </div>
+        
+        <!-- Balance Display Section (hidden initially) -->
+        <div class="card balance-card" id="balanceSection" style="display: none;">
+            <h3>Your Current Balance</h3>
+            <div class="balance-amount">
+                ₹ <span id="balanceValue">0.00</span>
+            </div>
+            <p class="balance-info">Account balance as of <span id="balanceTime"></span></p>
+            
+            <div class="button-group">
+                <button class="btn btn-secondary" onclick="hideBalance()">Hide Balance</button>
+                <button class="btn btn-primary" onclick="window.location.href='make-payment.html'">
+                    Make Payment
+                </button>
+            </div>
+        </div>
+        
+        <div id="messageBox" class="message-box"></div>
+    </div>
+    
+    <script src="script.js"></script>
+    <script>
+        // Check authentication on page load
+        if (!localStorage.getItem('token')) {
+            window.location.href = 'index.html';
+        }
+        
+        /**
+         * Check balance with PIN verification
+         */
+        async function checkBalance(event) {
+            event.preventDefault();
+            
+            const pin = document.getElementById('balancePin').value;
+            const token = localStorage.getItem('token');
+            const btn = document.getElementById('checkBalanceBtn');
+            
+            // Clear previous errors
+            document.getElementById('pinError').textContent = '';
+            hideMessage();
+            
+            // Validate PIN format
+            if (!/^\d{4}$/.test(pin)) {
+                document.getElementById('pinError').textContent = 'PIN must be exactly 4 digits';
+                showMessage('Invalid PIN format', 'error');
+                return;
+            }
+            
+            // Show loading state
+            btn.textContent = 'Verifying PIN...';
+            btn.disabled = true;
+            
+            try {
+                const response = await fetch(`${API_BASE_URL}/banking/balance`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({ pin })
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    // Hide PIN form, show balance
+                    document.getElementById('pinEntrySection').style.display = 'none';
+                    document.getElementById('balanceSection').style.display = 'block';
+                    document.getElementById('balanceValue').textContent = data.balance.toFixed(2);
+                    
+                    // Show current time
+                    const now = new Date().toLocaleString();
+                    document.getElementById('balanceTime').textContent = now;
+                    
+                    showMessage('✅ Balance retrieved successfully', 'success');
+                } else {
+                    // Show error message
+                    showMessage(data.message || '❌ Failed to retrieve balance', 'error');
+                    btn.textContent = 'View Balance';
+                    btn.disabled = false;
+                    
+                    // Clear PIN field for security
+                    document.getElementById('balancePin').value = '';
+                }
+            } catch (error) {
+                console.error('Balance check error:', error);
+                showMessage('❌ Network error. Please check your connection.', 'error');
+                btn.textContent = 'View Balance';
+                btn.disabled = false;
+            }
+        }
+        
+        /**
+         * Hide balance and return to PIN entry
+         */
+        function hideBalance() {
+            document.getElementById('balanceSection').style.display = 'none';
+            document.getElementById('pinEntrySection').style.display = 'block';
+            document.getElementById('balancePin').value = '';
+            document.getElementById('checkBalanceBtn').textContent = 'View Balance';
+            document.getElementById('checkBalanceBtn').disabled = false;
+            hideMessage();
+        }
+    </script>
+</body>
+</html>

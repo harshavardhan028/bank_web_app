@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Banking Dashboard - SecureBank</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body class="dashboard-body">
+    <!-- Navigation Bar -->
+    <nav class="navbar">
+        <div class="nav-container">
+            <h1>🏦 SecureBank Dashboard</h1>
+            <div class="nav-right">
+                <span class="user-greeting">Welcome, <span id="username">User</span>!</span>
+                <button class="btn btn-logout" onclick="handleLogout()">Logout</button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Dashboard Content -->
+    <div class="dashboard-container">
+        <!-- Voice Assist Button -->
+        <button class="voice-assist-btn" onclick="toggleVoiceAssist()" id="voiceAssistBtn" title="Voice Assistant">
+            🎤
+        </button>
+        <div class="voice-feedback" id="voiceFeedback" style="display: none;"></div>
+        
+        <h2 class="dashboard-title">Choose an Action</h2>
+        <p class="dashboard-subtitle">Select a feature to get started</p>
+        
+        <!-- Feature Cards Grid -->
+        <div class="dashboard-grid">
+            <!-- Check Balance Card -->
+            <div class="feature-card" onclick="navigateTo('check-balance.html')">
+                <div class="feature-icon">💰</div>
+                <h3>Check Balance</h3>
+                <p>View your current account balance securely with PIN verification</p>
+                <button class="btn btn-card">Check Balance</button>
+            </div>
+            
+            <!-- Make Payment Card -->
+            <div class="feature-card" onclick="navigateTo('make-payment.html')">
+                <div class="feature-icon">💸</div>
+                <h3>Make Payment</h3>
+                <p>Send money to recipients with secure PIN authentication</p>
+                <button class="btn btn-card">Make Payment</button>
+            </div>
+            
+            <!-- Transaction History Card -->
+            <div class="feature-card" onclick="navigateTo('transactions.html')">
+                <div class="feature-icon">📊</div>
+                <h3>Transaction History</h3>
+                <p>View all your past transactions and payment history</p>
+                <button class="btn btn-card">View Transactions</button>
+            </div>
+            
+            <!-- Manage PIN Card -->
+            <div class="feature-card" onclick="navigateTo('manage-pin.html')">
+                <div class="feature-icon">🔐</div>
+                <h3>Manage PIN</h3>
+                <p>Change or update your security PIN</p>
+                <button class="btn btn-card">Manage PIN</button>
+            </div>
+        </div>
+    </div>
+    
+    <script src="script.js"></script>
+    <script>
+        /**
+         * Check authentication and PIN status on page load
+         * Redirect to login if not authenticated
+         * Redirect to PIN setup if PIN not set
+         */
+        window.addEventListener('DOMContentLoaded', () => {
+            checkAuthAndPinStatus();
+        });
+        
+        async function checkAuthAndPinStatus() {
+            const token = localStorage.getItem('token');
+            
+            // Check if user is logged in
+            if (!token) {
+                window.location.href = 'index.html';
+                return;
+            }
+            
+            // Load and display username
+            const user = JSON.parse(localStorage.getItem('user') || '{}');
+            document.getElementById('username').textContent = user.username || 'User';
+            
+            // Check if user has set their PIN
+            try {
+                const response = await fetch(`${API_BASE_URL}/banking/pin-status`, {
+                    headers: { 
+                        'Authorization': `Bearer ${token}` 
+                    }
+                });
+                
+                const data = await response.json();
+                
+                // If PIN not set, redirect to PIN setup page
+                if (data.success && !data.pinSet) {
+                    window.location.href = 'set-pin.html';
+                }
+            } catch (error) {
+                console.error('Error checking PIN status:', error);
+            }
+        }
+        
+        /**
+         * Navigate to a specific page
+         */
+        function navigateTo(page) {
+            window.location.href = page;
+        }
+    </script>
+</body>
+</html>

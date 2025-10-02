@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Make Payment - SecureBank</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body class="dashboard-body">
+    <!-- Navigation Bar -->
+    <nav class="navbar">
+        <div class="nav-container">
+            <h1>💸 Make Payment</h1>
+            <div class="nav-right">
+                <button class="btn btn-secondary" onclick="window.location.href='dashboard-new.html'">
+                    ← Back to Dashboard
+                </button>
+                <button class="btn btn-logout" onclick="handleLogout()">Logout</button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="dashboard-container">
+        <!-- Voice Assist Button -->
+        <button class="voice-assist-btn" onclick="toggleVoiceAssist()" id="voiceAssistBtn" title="Voice Assistant">
+            🎤
+        </button>
+        <div class="voice-feedback" id="voiceFeedback" style="display: none;"></div>
+        
+        <div class="card">
+            <h3>💸 Send Money to Another User</h3>
+            <p class="form-instruction">Transfer money to another SecureBank user by their username or email</p>
+            
+            <form onsubmit="handlePaymentSubmit(event)" id="paymentForm">
+                <!-- Recipient Username/Email -->
+                <div class="form-group">
+                    <label for="recipient">Recipient Username or Email: *</label>
+                    <input 
+                        type="text" 
+                        id="recipient" 
+                        placeholder="Enter recipient's username or email" 
+                        required
+                        minlength="3">
+                    <span class="validation-message" id="recipientError"></span>
+                    <small class="form-help">Enter the username or email of an existing user</small>
+                </div>
+                
+                <!-- Amount -->
+                <div class="form-group">
+                    <label for="amount">Amount (₹): *</label>
+                    <input 
+                        type="number" 
+                        id="amount" 
+                        step="0.01" 
+                        min="0.01" 
+                        max="1000000"
+                        placeholder="Enter amount (e.g., 500.00)" 
+                        required>
+                    <span class="validation-message" id="amountError"></span>
+                </div>
+                
+                <!-- Description (Optional) -->
+                <div class="form-group">
+                    <label for="description">Description (Optional):</label>
+                    <input 
+                        type="text" 
+                        id="description" 
+                        placeholder="Payment description or note"
+                        maxlength="100">
+                </div>
+                
+                <!-- Security PIN -->
+                <div class="form-group">
+                    <label for="paymentPin">Security PIN: *</label>
+                    <input 
+                        type="password" 
+                        id="paymentPin" 
+                        maxlength="4" 
+                        pattern="[0-9]{4}"
+                        placeholder="Enter your 4-digit PIN"
+                        required
+                        autocomplete="off">
+                    <span class="validation-message" id="pinError"></span>
+                    <small class="form-help">Enter your security PIN to authorize this payment</small>
+                </div>
+                
+                <button type="submit" class="btn btn-primary" id="paymentBtn">
+                    Send Payment
+                </button>
+            </form>
+        </div>
+        
+        <div id="messageBox" class="message-box"></div>
+    </div>
+    
+    <script src="script.js"></script>
+    <script>
+        // Check authentication on page load
+        if (!localStorage.getItem('token')) {
+            window.location.href = 'index.html';
+        }
+        
+        // Parse URL parameters (from voice command)
+        window.addEventListener('DOMContentLoaded', () => {
+            const urlParams = new URLSearchParams(window.location.search);
+            const recipient = urlParams.get('recipient');
+            const amount = urlParams.get('amount');
+            
+            if (recipient) {
+                document.getElementById('recipient').value = recipient;
+            }
+            if (amount) {
+                document.getElementById('amount').value = amount;
+            }
+            
+            if (recipient || amount) {
+                showMessage('✅ Payment details auto-filled from voice command. Enter PIN to confirm.', 'success');
+            }
+        });
+        
+        /**
+         * Handle payment form submission
+         */
+        async function handlePaymentSubmit(event) {
+            event.preventDefault();
+            
+            // Get form values
+            const recipient = document.getElementById('recipient').value.trim();
+            const amount = parseFloat(document.getElementById('amount').value);
+            const description = document.getElementById('description').value.trim();
+            const pin = document.getElementById('paymentPin').value;
+            const token = localStorage.getItem('token');
+            const btn = document.getElementById('paymentBtn');
+            
+            // Clear previous errors
+            document.getElementById('recipientError').textContent = '';
+            document.getElementById('amountError').textContent = '';
+            document.getElementById('pinError').textContent = '';
+            hideMessage();
+            
+            // Validate recipient name
+            if (recipient.length < 3) {
+                document.getElementById('recipientError').textContent = 'Recipient name must be at least 3 characters';
+                showMessage('Please enter a valid recipient name', 'error');
+                return;
+            }
+            
+            // Validate amount
+            if (isNaN(amount) || amount <= 0) {
+                document.getElementById('amountError').textContent = 'Amount must be greater than 0';
+                showMessage('Please enter a valid amount', 'error');
+                return;
+            }
+            
+            // Validate PIN format
+            if (!/^\d{4}$/.test(pin)) {
+                document.getElementById('pinError').textContent = 'PIN must be exactly 4 digits';
+                showMessage('Invalid PIN format', 'error');
+                return;
+            }
+            
+            // Show loading state
+            btn.textContent = 'Processing Payment...';
+            btn.disabled = true;
+            
+            try {
+                const response = await fetch(`${API_BASE_URL}/banking/payment`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({ 
+                        recipient, 
+                        amount, 
+                        description: description || `Payment to ${recipient}`,
+                        pin 
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    // Show success message
+                    showMessage(
+                        `✅ Payment Successful! ₹${amount.toFixed(2)} sent to ${recipient}`,
+                        'success'
+                    );
+                    
+                    // Clear form
+                    document.getElementById('paymentForm').reset();
+                    
+                    // Redirect to dashboard after 3 seconds
+                    setTimeout(() => {
+                        window.location.href = 'dashboard-new.html';
+                    }, 3000);
+                } else {
+                    // Show error message
+                    showMessage(data.message || '❌ Payment failed', 'error');
+                    btn.textContent = 'Send Payment';
+                    btn.disabled = false;
+                    
+                    // Clear PIN for security
+                    document.getElementById('paymentPin').value = '';
+                }
+            } catch (error) {
+                console.error('Payment error:', error);
+                showMessage('❌ Network error. Please check your connection.', 'error');
+                btn.textContent = 'Send Payment';
+                btn.disabled = false;
+            }
+        }
+    </script>
+</body>
+</html>
